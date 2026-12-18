@@ -1,0 +1,105 @@
+.zd-pointform {
+  --pf-brand: var(--brand, #b6ccff);
+  --pf-muted: var(--sub, #a2aec3);
+  --pf-border: #c6dbff2b;
+  --pf-line: var(--line, #ffffff1c);
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 18px;
+  padding: 20px 24px 22px;
+  color: var(--ink, #f1f5ff);
+  color-scheme: dark;
+  overflow-wrap: anywhere;
+}
+.zd-pointform [hidden], .zd-pointform .pf-error:empty, .zd-pointform .pf-state:empty { display: none }
+.zd-pointform .pf-fields { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,.86fr) minmax(0,1.16fr); gap:14px }
+.zd-pointform label { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; font-size:13px; font-weight:550; color:#dce6f8 }
+.zd-pointform em { font-style:normal; color:#ff9a9f }
+.zd-pointform small { color:var(--pf-muted); font-weight:400; font-size:12px; margin-left:3px }
+.zd-pointform .pf-count { float:right; font-variant-numeric:tabular-nums }
+.zd-pointform label input, .zd-pointform textarea {
+  width:100%; min-width:0; height:42px; border:1px solid var(--pf-border); border-radius:9px;
+  padding:0 12px; font-size:15px; font-weight:400; background:#060b1675; color:var(--ink,#f1f5ff); outline:0;
+  box-shadow:0 1px 0 #ffffff07,inset 0 2px 5px #02071226; caret-color:var(--pf-brand);
+}
+.zd-pointform textarea { height:82px; min-height:72px; resize:vertical; padding:9px 12px; line-height:1.55 }
+.zd-pointform input::placeholder, .zd-pointform textarea::placeholder { color:#929fb8; opacity:1; font-size:14px }
+.zd-pointform input:focus, .zd-pointform textarea:focus { border-color:#b3ccffb0; box-shadow:0 0 0 3px #9bbdff19 }
+.zd-pointform :is(input,textarea)[aria-invalid=true] { border-color:#ff9a9f; box-shadow:0 0 0 3px #ff8e981a }
+.zd-pointform .pf-image {
+  display:grid; align-items:center; grid-template-columns:minmax(120px,29%) minmax(0,1fr);
+  gap:17px; padding:12px; border:1px solid var(--pf-line); border-radius:12px; background:linear-gradient(120deg,#b0ceff0c,transparent 65%),#0c14225c;
+}
+.zd-pointform .pf-image:focus-within { border-color:#accbff70 }
+.zd-pointform .pf-image.pf-over { border-color:var(--pf-brand); background:#9abfff14; outline:2px solid #94bcff44 }
+.zd-pointform .pf-view {
+  display:grid; place-items:center; position:relative; width:100%; height:116px;
+  border-radius:8px; overflow:hidden; background:#090f1ccc; box-shadow:inset 0 0 0 1px #c6dbff17;
+}
+.zd-pointform .pf-view img { width:100%; height:100%; position:absolute; inset:0; object-fit:contain; cursor:zoom-in }
+.zd-pointform .pf-empty {
+  display:flex; flex-direction:column; color:var(--pf-brand); background:radial-gradient(ellipse at center,#49659b47,transparent),#121d31;
+  font-size:13px; gap:6px; align-items:center; justify-content:center; width:100%; height:100%;
+  border:1px dashed #adc8ff65; border-radius:inherit;
+}
+.zd-pointform .pf-view:hover .pf-empty { background:#233458; border-color:var(--pf-brand) }
+.zd-pointform .pf-expand { position:absolute; right:7px; bottom:7px; background:#0e172ccc; border:1px solid #daeaff38; backdrop-filter:blur(5px); padding:5px; border-radius:5px; color:white; pointer-events:none }
+.zd-pointform .pf-image.pf-zoom { grid-template-columns:minmax(0,1fr); grid-column:1/-1 }
+.zd-pointform .pf-zoom .pf-view { height:auto; min-height:110px }
+.zd-pointform .pf-zoom img { position:static; max-height:62vh; width:100%; height:auto; cursor:zoom-out }
+.zd-pointform .pf-info { min-width:0 }
+.zd-pointform .pf-title { font-size:14px; font-weight:650; display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+.zd-pointform .pf-state { background:#acc5ff19; color:var(--pf-brand); border-radius:5px; font-size:11px; padding:2px 6px; font-weight:500 }
+.zd-pointform .pf-guide, .zd-pointform .pf-examples>p { font-size:12px; color:var(--pf-muted); line-height:1.65; margin-top:7px }
+.zd-pointform .pf-tools { display:flex; gap:4px 15px; margin-top:10px; flex-wrap:wrap; align-items:center }
+.zd-pointform .pf-tools button {
+  display:inline-flex; align-items:center; gap:5px; min-height:36px; font-size:13px; color:var(--pf-brand); font-weight:550;
+}
+.zd-pointform .pf-tools .pf-pick { background:linear-gradient(145deg,#b5d4ff20,#a9bbff0e); color:#d8e7ff; box-shadow:inset 0 1px 0 #ffffff0c; padding:0 11px; border:1px solid #b5ceff40; border-radius:8px }
+.zd-pointform .pf-tools .pf-pick:hover { background:#9dbaff26; border-color:#b4ceff80 }
+.zd-pointform .pf-tools .pf-remove { color:#ffacaf }
+.zd-pointform .pf-tools :is(.pf-remove,.pf-undo):hover { text-decoration:underline }
+.zd-pointform .pf-examples { border-top:1px solid var(--pf-line); border-bottom:1px solid var(--pf-line) }
+.zd-pointform .pf-examples summary {
+  display:flex; align-items:center; gap:8px; cursor:pointer; font-size:14px; font-weight:600; min-height:49px; list-style:none;
+}
+.zd-pointform :is(button,summary):focus-visible { outline:2px solid var(--pf-brand); outline-offset:2px }
+.zd-pointform .pf-examples summary::-webkit-details-marker { display:none }
+.zd-pointform .pf-examples summary svg { color:var(--pf-brand) }
+.zd-pointform .pf-examples summary span { margin-left:auto }
+.zd-pointform .pf-examples[open] summary span { transform:rotate(180deg) }
+.zd-pointform .pf-examples>p { margin:-3px 0 12px }
+.zd-pointform .pf-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; padding-bottom:16px }
+.zd-pointform .pf-pair .pf-image { grid-template-columns:minmax(0,1fr); gap:10px; align-content:start }
+.zd-pointform .pf-pair .pf-tools { margin-top:8px; gap:4px 12px }
+.zd-pointform .pf-pair .pf-image:not(.pf-zoom) .pf-view { height:144px }
+.zd-pointform .pf-error { color:#ffacaf; font-size:13px; margin-top:7px; line-height:1.5 }
+.zd-pointform .pf-main-error { margin:0; padding:9px 12px; background:#ff959512; border:1px solid #ff95953d; border-radius:8px }
+.zd-pointform .pf-actions { display:flex; justify-content:flex-end; gap:11px }
+.zd-pointform .pf-actions button { min-width:92px }
+.zd-pointform .pf-actions .pf-save { min-width:124px }
+.zd-pointform button:disabled { opacity:.62; cursor:wait }
+@media (max-width:650px) {
+  .zd-pointform { padding:16px 16px calc(18px + env(safe-area-inset-bottom)); gap:15px }
+  .zd-pointform .pf-fields { grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr); gap:13px 10px }
+  .zd-pointform .pf-fields label:first-child { grid-column:1/-1 }
+  .zd-pointform label input, .zd-pointform textarea { font-size:16px; padding-inline:10px }
+  .zd-pointform .pf-image { grid-template-columns:minmax(84px,32%) minmax(0,1fr); gap:11px; padding:10px }
+  .zd-pointform .pf-view { height:108px }
+  .zd-pointform .pf-tools { margin-top:6px; gap:0 11px }
+  .zd-pointform .pf-tools button { min-height:40px }
+  .zd-pointform .pf-tools .pf-pick { padding:0 8px; gap:4px }
+  .zd-pointform .pf-pair { grid-template-columns:minmax(0,1fr); gap:10px }
+  .zd-pointform .pf-pair .pf-image:not(.pf-zoom) { grid-template-columns:minmax(84px,32%) minmax(0,1fr) }
+  .zd-pointform .pf-pair .pf-image:not(.pf-zoom) .pf-view { height:90px }
+  .zd-pointform .pf-actions button { flex:1; min-height:45px; padding-inline:10px }
+  .zd-pointform .pf-actions .pf-save { flex:1.65 }
+}
+@media (max-width:370px) {
+  .zd-pointform { padding-inline:12px }
+  .zd-pointform .pf-image { padding:8px; gap:9px }
+  .zd-pointform .pf-pair .pf-tools,.zd-pointform .pf-tools { gap:4px 10px }
+  .zd-pointform .pf-tools .pf-pick { padding:0 7px }
+  .zd-pointform .pf-actions .pf-save { min-width:0 }
+  .zd-pointform label input::placeholder { font-size:13px }
+}

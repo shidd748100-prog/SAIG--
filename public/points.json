@@ -1,0 +1,22 @@
+[
+  {"id":"01","name":"主入口门楼","area":"A区","landmark":"江汉门","x":98,"y":276,"kind":"arch","color":"teal"},
+  {"id":"02","name":"活动导览牌","area":"A区","landmark":"江汉门","x":79,"y":403,"kind":"sign","color":"orange"},
+  {"id":"03","name":"来宾签到台","area":"A区","landmark":"江汉门","x":179,"y":340,"kind":"booth","color":"blue"},
+  {"id":"04","name":"迎宾合影墙","area":"A区","landmark":"江汉门","x":249,"y":255,"kind":"backdrop","color":"red"},
+  {"id":"05","name":"入口道旗","area":"A区","landmark":"江汉门","x":264,"y":418,"kind":"flag","color":"yellow"},
+  {"id":"06","name":"市集入口拱门","area":"B区","landmark":"兰陵门","x":398,"y":261,"kind":"arch","color":"orange"},
+  {"id":"07","name":"市集指路牌","area":"B区","landmark":"兰陵门","x":355,"y":355,"kind":"sign","color":"teal"},
+  {"id":"08","name":"文创展位","area":"B区","landmark":"兰陵门","x":464,"y":384,"kind":"booth","color":"yellow"},
+  {"id":"09","name":"茶文化展墙","area":"B区","landmark":"兰陵门","x":536,"y":247,"kind":"backdrop","color":"blue"},
+  {"id":"10","name":"市集道旗","area":"B区","landmark":"兰陵门","x":563,"y":342,"kind":"flag","color":"red"},
+  {"id":"11","name":"互动区拱门","area":"C区","landmark":"洞庭门","x":680,"y":237,"kind":"arch","color":"blue"},
+  {"id":"12","name":"舞台指示牌","area":"C区","landmark":"洞庭门","x":654,"y":394,"kind":"sign","color":"yellow"},
+  {"id":"13","name":"互动体验台","area":"C区","landmark":"洞庭门","x":743,"y":310,"kind":"booth","color":"red"},
+  {"id":"14","name":"主舞台背景墙","area":"C区","landmark":"洞庭门","x":813,"y":383,"kind":"backdrop","color":"teal"},
+  {"id":"15","name":"舞台侧旗","area":"C区","landmark":"洞庭门","x":830,"y":228,"kind":"flag","color":"orange"},
+  {"id":"16","name":"终点拱门","area":"D区","landmark":"粤汉码头","x":954,"y":219,"kind":"arch","color":"red"},
+  {"id":"17","name":"出口指示牌","area":"D区","landmark":"粤汉码头","x":926,"y":322,"kind":"sign","color":"blue"},
+  {"id":"18","name":"纪念品领取台","area":"D区","landmark":"粤汉码头","x":1025,"y":362,"kind":"booth","color":"teal"},
+  {"id":"19","name":"码头留影墙","area":"D区","landmark":"粤汉码头","x":1094,"y":209,"kind":"backdrop","color":"yellow"},
+  {"id":"20","name":"出口道旗","area":"D区","landmark":"粤汉码头","x":1125,"y":309,"kind":"flag","color":"teal"}
+]
