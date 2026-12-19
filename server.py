@@ -11,6 +11,7 @@ from vision import compare
 from report import workbook
 
 ROOT = Path(__file__).resolve().parent
+VERSION = (ROOT/'VERSION').read_text(encoding='utf-8').strip()
 PUB = ROOT/'public'
 DATA = Path(os.environ.get('ZHUDIAN_DATA', ROOT/'data'))
 DB = DATA/'project.sqlite3'
@@ -387,7 +388,7 @@ class Handler(BaseHTTPRequestHandler):
             file=PUB/static[path]
             return self.send(file.read_bytes(),{'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
                 '.css':'text/css; charset=utf-8','.svg':'image/svg+xml'}[file.suffix])
-        if not post and path=='/health' and local: return self.send({'app':'zhudian28','ready':True})
+        if not post and path=='/health' and local: return self.send({'app':'zhudian28','ready':True,'version':VERSION,'hosted':False})
         if post:
             require(self.headers.get('X-Zhudian')=='1','无法验证请求',403)
             size=self.headers.get('Content-Length','0')
@@ -497,4 +498,3 @@ if __name__=='__main__':
         try:server.serve_forever()
         except KeyboardInterrupt:pass
         finally:close_lan()
-
