@@ -1,0 +1,79 @@
+name: zhudian
+
+services:
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=128m,mode=1777,noexec,nosuid,nodev
+    group_add:
+      - "${ZHUDIAN_SECRET_GID:-0}"
+    environment:
+      ZHUDIAN_SITE_URL: "https://${ZHUDIAN_DOMAIN:?Use sh deploy/start.sh with a DNS name}"
+      ZHUDIAN_BIND: "0.0.0.0"
+      ZHUDIAN_PORT: "8628"
+      ZHUDIAN_ADMIN_KEY_FILE: /run/secrets/admin_key
+      ZHUDIAN_DATA: /data
+    networks: [backend]
+    volumes:
+      - data:/data
+    secrets:
+      - admin_key
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -B
+        - -c
+        - >-
+          import json, urllib.request;
+          r = json.load(urllib.request.urlopen('http://127.0.0.1:8628/health',timeout=4));
+          raise SystemExit(0 if r.get('ready') and r.get('hosted') else 1)
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 40s
+
+  web:
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge, backend]
+    environment:
+      ZHUDIAN_DOMAIN: "${ZHUDIAN_DOMAIN:?Use sh deploy/start.sh with a DNS name}"
+    ports:
+      - "80:8080"
+      - "443:8443"
+      - "443:8443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+secrets:
+  admin_key:
+    file: ./.secrets/admin_key
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  edge:
+  backend:
+    internal: true

@@ -3,6 +3,7 @@
 const $=q=>document.querySelector(q)
 const h=t=>String(t??'').replace(/[<>&"']/g,m=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[m])
 const icons={
+ signout:'M10 4H4v16h6m5-13 5 5-5 5m5-5H9',
  home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  list:'M4 5h2m4 0h10M4 12h2m4 0h10M4 19h2m4 0h10',
  chart:'M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z',
@@ -50,9 +51,93 @@ const areas=()=>points.filter((p,i)=>points.findIndex(q=>q.area===p.area)===i)
 const tag=s=>`<span class="tag ${s}"><i></i>${label[s]}</span>`
 const img=(p,kind='ref')=>`/api/image?project=${project}&id=${p.id}&kind=${kind}&v=${p.revision}`
 const thumb=p=>!p.hasRef?`<span class="thumb no-photo">${icon("image",20)}</span>`:`<img class="thumb" alt="" src="${img(p)}" loading="lazy">`
+
+// Windows keeps local access. In hosted mode a short-lived session cookie selects the role.
+let hosted=false,version='3.2.0',sessionChannel,leavingSession=false
+const versionLabel=()=>`<span class="app-version">v${h(version)}</span>`
+const personStorage=()=>hosted?sessionStorage:localStorage
+const adminName=()=>hosted?'项目管理员':'本机负责人'
+function leaveSession(){
+ if(leavingSession)return
+ leavingSession=true
+ // Prevent browser history or a stale dialog from disclosing another user's project.
+ ++syncId
+ dismissAll()
+ board?.destroy()
+ if(preview)URL.revokeObjectURL(preview)
+ dlg.replaceChildren()
+ app.replaceChildren()
+ trail=[];cursor=-1
+ sessionStorage.removeItem('zdPerson')
+ location.replace(location.pathname)
+}
+function changedSession(){
+ sessionChannel?.postMessage('changed')
+ leaveSession()
+}
+async function readDeployment(){
+ const response=await fetch('/health',{cache:'no-store'})
+ // Legacy LAN endpoints do not expose the health route.
+ if(!response.ok)return
+ const data=await response.json()
+ hosted=data.hosted===true
+ if(data.version)version=String(data.version).replace(/^v/,'')
+ if(hosted&&'BroadcastChannel' in window){
+   sessionChannel=new BroadcastChannel('zhudian-session')
+   sessionChannel.onmessage=leaveSession
+ }
+}
+function loginScreen(message=''){
+ dismissAll()
+ document.body.classList.add('login-mode')
+ app.innerHTML=`<main class="access-panel" aria-labelledby="loginTitle">
+ <div class="access-brand"><div class="logo"><img src="/logo.svg" alt="">筑点</div>${versionLabel()}</div>
+ <h1 id="loginTitle">管理员登录</h1>
+ <p class="access-intro">登录后管理施工点位、复核照片并邀请项目成员。</p>
+ <form id="loginForm" autocomplete="off" method="post">
+  <label for="loginKey">管理员密钥</label>
+  <input id="loginKey" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入项目服务器的管理员密钥" aria-describedby="loginError">
+  <p id="loginError" role="alert">${h(message)}</p>
+  <button id="loginSubmit" class="btn primary" type="submit">登录工作台 ${icon('right',16)}</button>
+ </form>
+ <aside class="access-note">${icon('scan',23)}<div><strong>项目成员扫码进入</strong><p>请扫描负责人提供的二维码，或打开项目邀请链接，无需管理员密钥。</p></div></aside>
+ <p class="access-privacy">${icon('shield',15)}照片保存在项目服务器，仅供项目内部使用</p>
+ </main>`
+ $('#loginForm').onsubmit=async e=>{
+  e.preventDefault()
+  const input=$('#loginKey'),button=$('#loginSubmit'),error=$('#loginError')
+  if(button.disabled)return
+  const secret=input.value.trim()
+  input.value=''
+  if(!secret){error.textContent='请输入管理员密钥。';input.focus();return}
+  button.disabled=true
+  error.textContent=''
+  try{
+    await api('login',{},secret,{'Content-Type':'text/plain;charset=UTF-8'})
+    changedSession()
+  }catch(err){
+    error.textContent=err.code===429?'尝试次数过多，请稍后再试。':err.code===401||err.code===403?'密钥未通过验证，请核对后重试。':'暂时无法登录，请检查网络和项目服务。'
+    button.disabled=false
+    input.focus()
+  }
+ }
+}
+async function logout(){
+ if(!hosted||leavingSession)return
+ busy=true
+ try{
+   await api('logout',{},'')
+   changedSession()
+ }catch{
+   if(!leavingSession)toast('退出失败，请检查网络并重试。')
+ }finally{busy=false}
+}
+
 const api=async (action,params={},body,headers={})=>{
- const url='/api/'+action+'?'+new URLSearchParams({project,...params})
+ const path='/api/'+action
+ const url=['login','logout','join'].includes(action)?path:path+'?'+new URLSearchParams({project,...params})
  const r=await fetch(url,{cache:'no-store',...(body!==undefined?{method:'POST',body,headers:{'X-Zhudian':'1',...headers}}:{})})
+ if(hosted&&role&&r.status===401)leaveSession()
  const json=await r.json()
  if(!r.ok) throw Object.assign(new Error(json.error||'请求失败'),{code:r.status})
  return json
@@ -66,7 +151,8 @@ function failed(text){
 async function sync(force=false){
  const ticket=++syncId
  const data=await api('state')
- if(ticket!==syncId)return
+ if(ticket!==syncId||leavingSession)return
+ if(hosted&&role&&role!==data.role)return leaveSession()
  let changed=force||project!==data.project||role!==data.role||sharing!==data.sharing||meta.revision!==data.meta.revision||points.length!==data.points.length||data.points.some((p,i)=>p.revision!==points[i]?.revision)
  project=data.project;stamp=data.now;role=data.role;sharing=data.sharing;meta=data.meta
  if(changed){
@@ -83,8 +169,8 @@ function navigation(mobile){
 function header(){
  return `<header><div class="wrap top"><div class="logo"><img src="/logo.svg" alt="">筑点</div>${navigation(false)}
  <div class="user-tools"><span class="private">${icon('shield',16)}项目内部</span>${admin()&&!current()?.creating?btn('connect','手机接入','phone','connect'+(sharing?' linked':'')):''}
- ${btn('account',admin()?'负责人':role==='manager'?'项目配置':reader()?'只读报表':h(localStorage.zdPerson||'现场师傅'),'user','account')}</div></div></header>
- <div id="offline" hidden>连接中断，正在重新连接本机服务…</div>`
+ ${btn('account',admin()?'负责人':role==='manager'?'项目配置':reader()?'只读报表':h(personStorage().zdPerson||'现场师傅'),'user','account')}</div></div></header>
+ <div id="offline" hidden>连接中断，正在重新连接项目服务…</div>`
 }
 function hero(){
  return `<div class="hero"><div><div class="hero-title"><h1>${h(meta.name)}${page==='chart'?'施工进度表':''}</h1>
@@ -202,10 +288,13 @@ function choose(){
  active='all';area='all';search=''
  modal('choose',head('选择打卡点位','点选对应设施，拍照后自动比对')+listPage(true),'picker')
 }
+
 function account(){
- modal('account',head(admin()?'本机负责人':role==='manager'?'负责人配置入口':reader()?'负责人只读入口':'现场师傅')+`<div class="pad"><p class="help">${admin()?'可管理项目和场地图、维护效果图、复核打卡并为项目成员开启局域网访问。':role==='manager'?'可配置本项目的场地图、点位、效果图和验收提示。查看他人实拍、复核与移除点位请使用本机负责人端。':reader()?'只读入口可查看、导出文字进度表，不显示照片。':'按点位打卡，可查看效果图和比对结果。现场照片仅供本机负责人查阅。'}</p>
- ${reader()?'':`<label class="field">打卡署名（选填）<input id="name" maxlength="16" placeholder="${canEdit()?'现场负责人':'现场师傅'}" value="${h(localStorage.zdPerson||'')}"></label>${btn('saveName','保存署名','check','primary wide')}`}
- ${canEdit()?btn('page:projects',admin()?'项目管理':'项目配置','list','wide'):''}</div>`)
+ const help=admin()?'可管理项目和场地图、维护效果图、复核打卡并邀请项目成员。':role==='manager'?`可配置本项目的场地图、点位、效果图和验收提示。查看他人实拍、复核与移除点位请联系${adminName()}。`:reader()?'只读入口可查看、导出文字进度表，不显示照片。':`按点位打卡，可查看效果图和比对结果。现场照片仅供${adminName()}查阅。`
+ modal('account',head(admin()?adminName():role==='manager'?'负责人配置入口':reader()?'负责人只读入口':'现场师傅')+`<div class="pad"><p class="help">${help}</p>
+ ${reader()?'':`<label class="field">打卡署名（选填）<input id="name" maxlength="16" placeholder="${canEdit()?'现场负责人':'现场师傅'}" value="${h(personStorage().zdPerson||'')}"></label>${btn('saveName','保存署名','check','primary wide')}`}
+ ${canEdit()?btn('page:projects',admin()?'项目管理':'项目配置','list','wide'):''}
+ ${hosted?btn('logout','退出登录','signout','wide'):''}</div>`)
 }
 function showPhoto(p,src,text){
  return `<button class="photo" data-act="zoomImg"><img src="${src}" alt="${text}"><span>${text}</span>${icon('expand',15)}</button>`
@@ -256,7 +345,7 @@ async function upload(file){
 }
 async function save(action,extra={},body=''){
  const id=selected.id
- await api(action,{id,rev:selected.revision,person:localStorage.zdPerson||'',...extra},body)
+ await api(action,{id,rev:selected.revision,person:personStorage().zdPerson||'',...extra},body)
  await sync(true)
  if(preview) URL.revokeObjectURL(preview)
  preview=!admin()&&action==='submit'?URL.createObjectURL(body):''
@@ -279,20 +368,25 @@ async function copy(text){
  catch{
     const input=document.createElement('textarea');input.value=text;(dlg.open?dlg:document.body).appendChild(input)
     input.select();const ok=document.execCommand('copy');input.remove()
-    if(ok)toast('已复制');else prompt('请复制以下内容',text)
+    if(ok)toast('已复制');else if(hosted&&view==='connect')toast('复制失败，请让成员直接扫码接入。');else prompt('请复制以下内容',text)
  }
 }
+
 function lanPanel(){
- const d=lanData, enabled=d.enabled&&d.project===project, worker=lanTab==='worker',manager=lanTab==='manager'
- modal('connect',head('手机接入',h(meta.name)+' · '+modeName()+' · 仅限可信项目内网')+`<div class="pad">
+ const d=lanData,enabled=d.enabled&&d.project===project,worker=lanTab==='worker',manager=lanTab==='manager'
+ const online=hosted||d.hosted
+ const overview=online?'开启后可生成师傅打卡、负责人只读和配置入口。成员扫码或打开链接即可进入本项目，邀请 8 小时后自动失效。':'开启后，手机和电脑连接同一 Wi-Fi 即可扫码。可分别生成师傅打卡、负责人只读和配置入口，8 小时后自动失效。'
+ const privacy=online?'图片保存在项目服务器。只把二维码或链接发给对应项目成员，关闭接入后本次邀请随即失效。':'使用 HTTP 传输，请仅在可信网络中使用。二维码和链接仅发给项目成员。若无法连接，请检查网络隔离和电脑防火墙。'
+ const enable=online?btn('startLan','开启项目邀请','phone','primary wide'):d.addresses.length?`<label class="field">电脑的局域网地址<select id="ip">${d.addresses.map(ip=>`<option>${h(ip)}</option>`).join('')}</select></label>${btn('startLan','开启局域网接入','phone','primary wide')}`:'<p class="hint">未找到局域网地址。请连接 Wi-Fi 后重新打开。</p>'
+ modal('connect',head('手机接入',h(meta.name)+' · '+modeName()+(online?' · 仅限项目成员':' · 仅限可信项目内网'))+`<div class="pad">
  ${enabled?`<div class="filters"><button data-act="lanTab:worker" class="${worker?'on':''}">师傅打卡</button><button data-act="lanTab:reader" class="${lanTab==='reader'?'on':''}">负责人只读</button><button data-act="lanTab:manager" class="${manager?'on':''}">负责人配置</button></div>
- <div class="qr"><img alt="项目内部接入二维码" src="${d[lanTab].qr}"><strong>连接同一 Wi-Fi，扫码${worker?'打卡':manager?'配置本项目':'查看进度'}</strong>
- <p>${worker?'可提交照片及查看效果图，不能查阅他人的照片。':manager?'仅发给项目负责人。可更改场地图、验收提示和效果图，不能调取他人的实拍照片。':'可查看进度和下载表格，不含任何照片。'}</p><small>${d.ip} · 有效至 ${d.until.slice(5,16)}</small></div>
+ <div class="qr"><img alt="项目内部接入二维码" src="${h(d[lanTab].qr)}"><strong>${online?'':'连接同一 Wi-Fi，'}扫码${worker?'打卡':manager?'配置本项目':'查看进度'}</strong>
+ <p>${worker?'可提交照片及查看效果图，不能查阅他人的照片。':manager?'仅发给项目负责人。可更改场地图、验收提示和效果图，不能调取他人的实拍照片。':'可查看进度和下载表格，不含任何照片。'}</p><small>${h(d.ip)} · 有效至 ${h(d.until.slice(5,16))}</small></div>
  <div class="take">${btn('copyLink','复制内部链接','copy','primary')}${btn('endLan','关闭接入')}</div>`:
- `<p class="help">开启后，手机和电脑连接同一 Wi-Fi 即可扫码。可分别生成师傅打卡、负责人只读和配置入口，8 小时后自动失效。</p>
+ `<p class="help">${overview}</p>
  ${d.enabled?'<p class="hint">另一项目正在共享。继续开启将使旧二维码失效。</p>'+btn('endLan','关闭原项目接入','','wide'):''}
- ${d.addresses.length?`<label class="field">电脑的局域网地址<select id="ip">${d.addresses.map(ip=>`<option>${ip}</option>`).join('')}</select></label>${btn('startLan','开启局域网接入','phone','primary wide')}`:'<p class="hint">未找到局域网地址。请连接 Wi-Fi 后重新打开。</p>'}`}
- <p class="hint">使用 HTTP 传输，请仅在可信网络中使用。二维码和链接仅发给项目成员。若无法连接，请检查网络隔离和电脑防火墙。</p></div>`)
+ ${enable}`}
+ <p class="hint">${privacy}</p></div>`)
 }
 async function action(e){
  const el=e.target.closest('[data-act]');if(!el||busy)return
@@ -323,7 +417,8 @@ async function action(e){
  case 'point':return detail(val)
  case 'close':return close()
  case 'account':return account()
- case 'saveName':localStorage.zdPerson=$('#name').value.trim();await backToParent(true);draw();return toast('署名已保存')
+ case 'logout':return logout()
+ case 'saveName':personStorage().zdPerson=$('#name').value.trim();await backToParent(true);draw();return toast('署名已保存')
  case 'stat':if(reader()){document.querySelector('.report').scrollIntoView();return}return go('list',val)
  case 'area':return go('list','all',decodeURIComponent(val))
  case 'queue':queue=val;$('.queue').outerHTML=queuePanel();return
@@ -345,7 +440,7 @@ async function action(e){
  case 'connect':case 'share':lanTab=act==='share'?'reader':'worker';lanData=await api('lan');return lanPanel()
  case 'lanTab':lanTab=val;return lanPanel()
  case 'startLan':case 'endLan':
-   lanData=await api('lan',{enable:act==='startLan'?1:0,ip:$('#ip')?.value||''},'');await sync(true);return lanPanel()
+   lanData=await api('lan',{enable:act==='startLan'?1:0,...(hosted?{}:{ip:$('#ip')?.value||''})},'');await sync(true);return lanPanel()
  case 'copyLink':return await copy(lanData[lanTab].url)
  case 'zoomImg':return modal('lightbox',head(el.querySelector('img').alt)+`<button class="large" data-act="backDetail"><img src="${el.querySelector('img').src}" alt="放大查看"></button>`,'lightbox')
  case 'backDetail':return close()
@@ -367,11 +462,21 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',e=>{if(['gallery','capture','reference'].includes(e.target.id))upload(e.target)})
 async function start(){
+ let invite=location.hash.slice(1)
+ if(invite)history.replaceState({},'',location.pathname)
  try{
-  const token=location.hash.slice(1)
-  if(token){
-    history.replaceState({},'',location.pathname)
-    await api('join',{},'',{'X-Invite':token})
+  await readDeployment()
+  if(invite){
+   try{
+    await api('join',{},'',{'X-Invite':invite})
+   }catch(e){
+    if(hosted)return loginScreen('无法加入项目，请检查网络或向负责人索取新的二维码。')
+    throw e
+   }finally{invite=''}
+   if(hosted){
+    sessionStorage.removeItem('zdPerson')
+    sessionChannel?.postMessage('changed')
+   }
   }
   try{await sync(true)}catch(e){if(e.code!==400||project==='demo')throw e;project=localStorage.zdProject='demo';await sync(true)}
   if(role==='worker')page='list'
@@ -379,10 +484,21 @@ async function start(){
   initTrail()
   draw()
   setInterval(async()=>{
-    if(document.hidden||busy||moving||document.activeElement?.id==='search'||(isConfig()&&canEdit()))return
-    try{await sync()}catch(e){if(e.code===401)failed(e.message);else $('#offline')?.removeAttribute('hidden')}
+    if(document.hidden||busy||moving||leavingSession)return
+    const editing=document.activeElement?.id==='search'||(isConfig()&&canEdit())
+    try{
+      // While editing, only check the session. Preserve the form and its draft.
+      if(!editing)await sync()
+      else if(hosted&&(await api('state')).role!==role)leaveSession()
+    }catch(e){if(e.code===401&&!hosted)failed(e.message);else $('#offline')?.removeAttribute('hidden')}
   },4000)
- }catch(e){failed(e.code?e.message:'无法连接本机服务，请确认已启动筑点')}
+ }catch(e){
+  if(hosted&&e.code===401)return loginScreen()
+  failed(e.code?e.message:'无法连接项目服务，请稍后重试。')
+ }
 }
 window.addEventListener('DOMContentLoaded',start)
+// Opening another invitation in the same tab only changes the URL fragment.
+window.addEventListener('hashchange',()=>{if(location.hash)location.reload()})
+window.addEventListener('pageshow',e=>{if(e.persisted&&hosted)location.reload()})
 

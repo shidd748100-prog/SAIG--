@@ -133,6 +133,7 @@ window.addEventListener('popstate',async e=>{
 })
 window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=''}})
 async function recoverProjects(){
+ if(leavingSession)return
  projectsList=(await api('projects')).projects
  if(!projectsList.some(p=>p.id===project))project=projectsList[0].id
  page='projects';await switchData(project)
@@ -154,7 +155,7 @@ async function go(to,s='all',a='all',extra={}){
 }
 async function openProject(id,to){await go(to,'all','all',{project:id})}
 function draw(){
- if(!current()||restoring&&view)return
+ if(leavingSession||!current()||restoring&&view)return
  if(page==='plan'&&$('#planHost')&&$('#planHost').dataset.project===project){
    mountBoard();return
  }
@@ -173,7 +174,7 @@ function draw(){
  const baseIndex=f?trail.indexOf(f):0
  const prev=baseIndex>0?`<button class="up" data-act="up">${icon('back',16)}返回${frameName(trail[baseIndex-1])}</button>`:''
  app.innerHTML=header()+`<main class="wrap ${page}">${prev}${body}
- <footer>${icon('shield',15)}照片仅供项目内部使用<span></span>${page==='projects'?'各项目独立保存':project==='demo'?'演示项目含模拟记录':'现场记录仅存于本机'}${admin()&&page!=='projects'?`<button data-act="settings">项目管理</button>`:''}</footer></main>`+(reader()?'':navigation(true))
+ <footer>${icon('shield',15)}照片仅供项目内部使用<span></span>${page==='projects'?'各项目独立保存':project==='demo'?'演示项目含模拟记录':hosted?'现场记录保存在项目服务器':'现场记录仅存于本机'}${admin()&&page!=='projects'?`<button data-act="settings">项目管理</button>`:''}${versionLabel()}</footer></main>`+(reader()?'':navigation(true))
  if(app.querySelector('.scrollrows'))app.querySelector('.scrollrows').scrollTop=top
  const canvas=app.querySelector('.canvas')
  if(canvas){canvas.scrollLeft=mx;canvas.scrollTop=my}
@@ -226,7 +227,7 @@ function basePanel(){
  const f=current(),data=f.inputs||(f.creating?{}:meta)
  f.baseRev=f.baseRev||meta.revision
  const field=(key,title,ph,max,required=false)=>`<label class="field"><strong>${title}${required?' <em>*</em>':''}</strong><input name="${key}" value="${h(data[key])}" maxlength="${max}" ${required?'required':''} placeholder="${ph}"></label>`
- return `<div class="base-grid"><section class="card site-card"><div class="section-head"><h2>${icon('map',21)}场地俯视图</h2><span>仅保存在本机</span></div>
+ return `<div class="base-grid"><section class="card site-card"><div class="section-head"><h2>${icon('map',21)}场地俯视图</h2><span>${hosted?'保存在项目服务器':'仅保存在本机'}</span></div>
  <input type="file" id="siteFile" accept="image/jpeg,image/png,image/webp,.pdf" hidden>
  <div id="sitePreview"></div>
  <p class="form-note">支持 JPG、PNG、WebP 和 PDF 选页，文件不超过 32 MB。上传带圆形色标的图纸可批量提取点位，也可使用空白网格手动标注。</p>
@@ -326,7 +327,7 @@ function mountBoard(){
    onEdit:id=>editPoint(id),onAdd:(x,y)=>editPoint(null,{x,y}),
    onMove:(id,x,y)=>changePlan('move',id,{x,y}),
    onRemove:id=>{
-     if(!admin())return toast('移除点位请使用本机负责人端')
+     if(!admin())return toast('移除点位请联系'+adminName())
      const p=points.find(i=>i.id===id)
      if(confirm(`移除 ${id} ${p.name}？将一并清除该点位的参考图、验收提示和打卡记录，其他点位编号不变。`))changePlan('remove',id,{})
    },
@@ -377,7 +378,7 @@ function readyPanel(){
  <p>按编号或完整点位名匹配文件，例如 01.jpg、01-入口.png。未提供效果图时，打卡后由负责人复核。</p>${meta.tip?`<p>统一提示　${h(meta.tip)}</p>`:''}</div>
  <div class="check-list">${points.map(p=>`<button data-act="editPoint:${p.id}" class="check-item">${thumb(p)}<div><strong>${p.id}　${h(p.name)}</strong><span>${h(p.area)}${p.landmark?' · '+h(p.landmark):''}</span></div>
  <p>${h(p.hint||'未填写单独提示')}</p><span class="${p.hasRef?'done':'missing'} tag">${p.hasRef?'已配图':'待补图'}</span>${icon('right',17)}</button>`).join('')||empty('还没有点位，返回标注页添加')}</div></section>
- <div class="stage-end"><span>资料已保存在本机。项目内可随时修改。</span><div>${btn('markStep:plan','点位标注','back')}${btn('begin','进入现场总览','right','primary')}</div></div>`
+ <div class="stage-end"><span>资料已保存在${hosted?'项目服务器':'本机'}。项目内可随时修改。</span><div>${btn('markStep:plan','点位标注','back')}${btn('begin','进入现场总览','right','primary')}</div></div>`
 }
 async function bulkUpload(e){
  const files=Array.from(e.target.files)

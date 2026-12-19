@@ -16,3 +16,8 @@ __pycache__/
 *.zip
 Thumbs.db
 .DS_Store
+/.secrets/
+!.env.example
+/交付材料/
+/work/升级前备份*/
+/backups/

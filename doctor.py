@@ -35,13 +35,18 @@ def check():
     import sqlite3
     print(f'  SQLite {sqlite3.sqlite_version}')
     for path in ('server.py', 'launcher.py', 'vision.py', 'report.py', 'planpdf.py',
-                 'public/index.html', 'public/map.svg', 'public/logo.svg'):
+                 'public/index.html', 'public/map.svg', 'public/logo.svg', 'hosted.py',
+                 'Dockerfile', 'compose.yaml', 'deploy/start.sh', 'deploy/Caddyfile'):
         if not (ROOT / path).is_file():
             raise FileNotFoundError(path)
+    web_config = (ROOT / 'deploy/Caddyfile').read_text('utf-8')
+    docker_ignore = (ROOT / '.dockerignore').read_text('utf-8').splitlines()
     html = (ROOT / 'public/index.html').read_text('utf-8')
     for name in re.findall(r'(?:href|src)="/([^"]+)"', html):
         if not (ROOT / 'public' / name).is_file():
             raise FileNotFoundError(name)
+        if '/' + name not in web_config or '!public/' + name not in docker_ignore:
+            raise ValueError(f'部署缺少前端文件 {name}')
     points = json.loads((ROOT / 'public/points.json').read_text('utf-8-sig'))
     if len(points) != 20 or {p['id'] for p in points} != {f'{i:02}' for i in range(1, 21)}:
         raise ValueError('内置点位清单不完整')

@@ -1,0 +1,68 @@
+{
+    admin off
+    http_port 8080
+    https_port 8443
+    auto_https disable_redirects
+    servers {
+        timeouts {
+            read_header 10s
+            read_body 90s
+            write 180s
+            idle 60s
+        }
+        max_header_size 32KB
+    }
+}
+
+http://{$ZHUDIAN_DOMAIN} {
+    redir https://{$ZHUDIAN_DOMAIN}{uri} 308
+}
+
+https://{$ZHUDIAN_DOMAIN} {
+    header {
+        -Server
+        Strict-Transport-Security "max-age=86400"
+    }
+
+    @health {
+        method GET
+        path /health
+    }
+    handle @health {
+        reverse_proxy api:8628
+    }
+
+    handle /api/* {
+        request_body {
+            max_size 33554432
+        }
+        # Caddy preserves the incoming Host on HTTP upstreams.
+        reverse_proxy api:8628 {
+            transport http {
+                dial_timeout 5s
+                response_header_timeout 100s
+            }
+        }
+    }
+
+    @assets {
+        method GET HEAD
+        path / /index.html /app.js /admin.js /plan.js /pointform.js /style.css /admin.css /plan.css /pointform.css /logo.svg /map.svg
+    }
+    handle @assets {
+        root * /srv/zhudian
+        header {
+            Cache-Control "no-store"
+            X-Content-Type-Options nosniff
+            X-Frame-Options DENY
+            Referrer-Policy no-referrer
+            Cross-Origin-Resource-Policy same-origin
+            Content-Security-Policy "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+        }
+        encode zstd gzip
+        file_server
+    }
+    handle {
+        respond 404
+    }
+}

@@ -175,7 +175,7 @@ def recheck(ref,photo,info):
     if not photo:return {}
     return {**judge(ref,photo),**{k:info[k] for k in ('time','attempts','source','person','example') if k in info}}
 
-def configure(project,action,args,raw):
+def configure(project,action,args,raw,shared_project=None):
     try: payload=json.loads(raw)
     except Exception: raise RequestError(400,'提交内容不完整')
     require(isinstance(payload,dict))
@@ -203,7 +203,7 @@ def configure(project,action,args,raw):
             db.execute('UPDATE projects SET settings=?,rev=? WHERE key=?',(encode(params),fresh(),project))
             return dict(ok=True,project=project)
         if action=='delete-project':
-            require(project.startswith('p') and project!=LAN.get('project'),'预置项目或正在共享的项目不可删除')
+            require(project.startswith('p') and project!=(shared_project() if shared_project else LAN.get('project')),'预置项目或正在共享的项目不可删除')
             require(args.get('rev')==meta['revision'] and payload.get('name')==meta['name'],stale,409)
             db.execute("DELETE FROM points WHERE project=?",(project,))
             db.execute("DELETE FROM projects WHERE key=?",(project,))
@@ -388,7 +388,7 @@ class Handler(BaseHTTPRequestHandler):
             file=PUB/static[path]
             return self.send(file.read_bytes(),{'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
                 '.css':'text/css; charset=utf-8','.svg':'image/svg+xml'}[file.suffix])
-        if not post and path=='/health' and local: return self.send({'app':'zhudian28','ready':True,'version':VERSION,'hosted':False})
+        if not post and path=='/health': return self.send({'app':'zhudian28','ready':True,'version':VERSION,'hosted':False})
         if post:
             require(self.headers.get('X-Zhudian')=='1','无法验证请求',403)
             size=self.headers.get('Content-Length','0')
@@ -409,9 +409,27 @@ class Handler(BaseHTTPRequestHandler):
                 project=LAN['project']
             if join:
                 return self.send({'role':role},headers={'Set-Cookie':f'zd_access={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800'})
+        return self.serve_project(post,path,args,size if post else 0,role,project)
+
+    def shared_project(self):
+        return LAN.get('project')
+
+    def invitations(self,project,change=None):
+        with LOCK:
+            if change is not None:
+                if change.get('enable')=='1':
+                    collect(project)
+                    open_lan(project,change.get('ip'))
+                else:
+                    close_lan()
+            return lan_info()
+
+    def serve_project(self,post,path,args,size,role,project):
+        # Both transports have authenticated the caller and bound the project.
+        admin=role=='admin'
         pid=args.get('id')
         if not post:
-            if path=='/api/projects' and local:return self.send({'projects':projects()})
+            if path=='/api/projects' and admin:return self.send({'projects':projects()})
             if path=='/api/plan':
                 require(role!='reader','只读报表不含场地图',403)
                 with closing(connect()) as db:
@@ -422,16 +440,16 @@ class Handler(BaseHTTPRequestHandler):
                 meta,pts=collect(project)
                 if role=='worker':
                     for p in pts:p.pop('person',None)
-                return self.send(dict(points=pts,meta=meta,project=project,role=role,now=stamp(),sharing=(local and LAN.get('project')==project)))
+                return self.send(dict(points=pts,meta=meta,project=project,role=role,now=stamp(),sharing=(admin and self.shared_project()==project)))
             if path=='/api/image':
                 require(role!='reader' and pid,'无权访问这张照片',403)
                 row=record(project,pid)
                 if args.get('kind')=='photo':
-                    require(role=='admin' or (role in ('worker','manager') and project=='demo' and json.loads(row['info']).get('example') in ('match','wrong')),'仅本机负责人可查阅现场照片',403)
+                    require(role=='admin' or (role in ('worker','manager') and project=='demo' and json.loads(row['info']).get('example') in ('match','wrong')),'仅项目管理员可查阅现场照片',403)
                     data=row['photo']
                 else:
                     variant=args.get('kind','ref')
-                    if variant in ('wrong','match'):require(local or role=='manager','仅负责人可维护样例',403)
+                    if variant in ('wrong','match'):require(admin or role=='manager','仅负责人可维护样例',403)
                     data=sample_data(row,variant if variant in ('wrong','match') else 'ref')
                 require(data,'暂无现场照片',404)
                 return self.send(data,'image/jpeg')
@@ -443,24 +461,19 @@ class Handler(BaseHTTPRequestHandler):
                 name=quote(safe+'_'+('演示' if project=='demo' else '现场')+'_施工进度_'+now().strftime('%m%d_%H%M')+'.xlsx')
                 return self.send(workbook(pts,project,stamp(),meta),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                     headers={'Content-Disposition':"attachment; filename*=UTF-8''"+name})
-            if path=='/api/lan' and local:
-                with LOCK: return self.send(lan_info())
+            if path=='/api/lan' and admin:
+                return self.send(self.invitations(project))
             raise RequestError(404,'未找到资源')
         action=path.removeprefix('/api/')
         manager_actions=('submit','sample','reference','add','edit','batch','move','project','pdf')
-        require(path.startswith('/api/') and (local or (role=='worker' and action in ('submit','sample'))
+        require(path.startswith('/api/') and (admin or (role=='worker' and action in ('submit','sample'))
                 or (role=='manager' and action in manager_actions)),'此入口没有操作权限，请联系本机负责人',403)
         if action=='stop':
             self.send({'ok':True})
             threading.Thread(target=self.server.shutdown,daemon=True).start()
             return
         if action=='lan':
-            with LOCK:
-                if args.get('enable')=='1':
-                    collect(project)
-                    open_lan(project,args.get('ip'))
-                else:close_lan()
-                return self.send(lan_info())
+            return self.send(self.invitations(project,args))
         if action=='reset':
             require(project=='demo','只可重置演示数据',403)
             with LOCK,closing(connect()) as db,db: seed(db)
@@ -474,7 +487,7 @@ class Handler(BaseHTTPRequestHandler):
                     except ValueError as err:raise RequestError(422,str(err))
                     return self.send({'image':'data:image/jpeg;base64,'+base64.b64encode(data).decode(),'total':total})
                 if action in ('project','new-project','delete-project','edit','add','batch','move','remove'):
-                    return self.send(configure(project,action,args,raw))
+                    return self.send(configure(project,action,args,raw,self.shared_project))
                 update(project,pid,args.get('rev'),action,args,raw,role)
             finally:
                 TASKS.release()
