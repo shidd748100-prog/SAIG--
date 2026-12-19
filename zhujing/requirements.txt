@@ -1,0 +1,6 @@
+numpy==2.3.5
+Pillow>=11,<14
+reportlab>=4.4,<5
+pypdfium2>=5,<6
+opencv-python-headless>=4.12,<5
+onnxruntime>=1.22,<2

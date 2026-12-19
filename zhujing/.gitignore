@@ -1,0 +1,10 @@
+data/
+.venv/
+__pycache__/
+*.pyc
+*.db
+*.onnx
+*.log
+*.dpapi
+.env*
+*.docx

@@ -1,0 +1,9 @@
+Depth Anything V2 Small · local relative depth estimation
+Original model and attribution: Depth Anything V2, Lihe Yang et al.
+https://github.com/DepthAnything/Depth-Anything-V2
+https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
+ONNX Community conversion, FP16 (included unmodified as depth-v2.onnx)
+https://huggingface.co/onnx-community/depth-anything-v2-small/blob/main/onnx/model_fp16.onnx
+SHA-256 2df6223f206b5164e21f664ace61dabeb9bb6a49b8b5a3e00510b4807d0f5b04
+Apache License 2.0, see LICENSE.txt. Other dependencies retain their own notices in the runtime directory.
+The application performs local inference. Only relative inverse depth is used. This model does not measure distances in metres.

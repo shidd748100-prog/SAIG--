@@ -1,3 +1,11 @@
+# SAIG · 活动空间策划与现场验收
+
+**[筑景 · 活动布置方案智能体 #26](zhujing/)**　·　[开幕式需求 PDF](zhujing/public/assets/opening.pdf)　·　[花园市集需求 PDF](zhujing/public/assets/market.pdf)
+
+筑景负责需求解析、场地与点位规划、效果示意和物料报价。打开 [筑景演示与启动说明](zhujing/README.md) 查看两个模拟案例。下方为筑点的施工进度和现场验收工具。
+
+---
+
 # 筑点 v3.2.0 · 施工进度与现场验收打卡
 
 [服务器部署](deploy/README.md) · [版本记录](CHANGELOG.md) · [本机操作说明](使用说明.txt) · [算法与引用](#模型来源算法与引用)

@@ -1,0 +1,93 @@
+/* 筑景 · 米制点位编辑器 */
+.zp26{container-type:inline-size;font-size:14px;line-height:1.45;color:var(--ink,#f1f5ff);font-variant-numeric:tabular-nums;--zp-muted:var(--sub,#aab5ca);--zp-line:1px solid #adcaff2d}
+.zp26 *{box-sizing:border-box}
+.zp26 [hidden]{display:none!important}
+.zp26 button,.zp26 input,.zp26 select{color:inherit;font:inherit;min-width:0;margin:0}
+.zp26 button{cursor:pointer;white-space:nowrap;touch-action:manipulation;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 11px;min-height:35px;border:var(--zp-line);border-radius:9px;font-size:13px;background:linear-gradient(135deg,#c9deff12,#b3ccff08)}
+.zp26 button:hover{background-color:#dae4ff16;border-color:#b1ccff66}
+.zp26 button:disabled{opacity:.4;cursor:default}
+.zp26 :focus-visible{outline:2px solid #aecaff;outline-offset:1px}
+.zp26 svg{flex:none;color:inherit}
+.zp26-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(302px,27%);align-items:start;gap:17px}
+.zp26-mapcard,.zp26-side{min-width:0;background:radial-gradient(ellipse 460px 200px at 5% 0,#b2ceff0c,transparent),linear-gradient(145deg,#1c2433,#171b26);border:var(--zp-line);border-radius:16px;box-shadow:inset 0 1px #fff1,0 5px 25px #0002;padding:0 18px 15px}
+.zp26-top,.zp26-top strong,.zp26-actions,.zp26-tools,.zp26-tools label,.zp26-zoom,.zp26-guide,.zp26-check strong,.zp26-total{display:flex;align-items:center;gap:9px}
+.zp26-top{min-height:65px;flex-wrap:wrap;padding:12px 0}
+.zp26-top strong{font-weight:600;font-size:17px;white-space:nowrap}
+.zp26-top strong svg{color:#b6ccff;width:19px;height:19px}
+.zp26-dims,.zp26-count,.zp26-sub{font-size:12px;color:var(--zp-muted)}
+.zp26-count,.zp26-actions{margin-left:auto}
+.zp26-actions{gap:7px}
+.zp26 [data-zp=add]{background:linear-gradient(140deg,#e3eeff,#adcbff);color:#102141;font-weight:600}
+.zp26 [data-zp=add]:hover{background:#e2edff}
+.zp26 [data-zp=block][aria-pressed=true]{color:#ffb4ac;background:#ff736f1a;border-color:#ff8b8966}
+.zp26 [data-zp=undo],.zp26 [data-zp=redo]{border:0;background:none;padding:0;width:30px}
+.zp26-kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(107px,1fr));gap:6px;padding:0 0 13px}
+.zp26-kinds i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--tone)}
+.zp26-scroll{border:var(--zp-line);border-radius:11px;max-height:74vh;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#496185 #12192a;background:#0f1729}
+.zp26 canvas{display:block;max-width:none;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:move}
+.zp26 canvas:focus-visible{outline-offset:-3px}
+.zp26 canvas.zp26-drawing{cursor:crosshair!important}
+.zp26-tools{justify-content:flex-end;flex-wrap:wrap;padding:13px 0;gap:10px 17px}
+.zp26-tools label{color:#c7d4ed;white-space:nowrap;font-size:12px;gap:6px;cursor:pointer}
+.zp26-tools input[type=checkbox]{cursor:pointer;width:15px;height:15px;accent-color:#aecaff}
+.zp26-tools input[type=range]{width:80px;height:18px;padding:0;accent-color:#b9d0ff;cursor:pointer}
+.zp26-zoom{margin-right:auto;gap:0;border:var(--zp-line);border-radius:9px;background:#111a29;overflow:hidden}
+.zp26-zoom button{padding:0;min-height:34px;width:34px;background:none;border:0}
+.zp26-zoom button:last-child{border-left:var(--zp-line);border-radius:0}
+.zp26-zoom output{min-width:49px;text-align:center;font-size:13px}
+.zp26-guide{border-top:var(--zp-line);padding-top:12px;color:#aebed7;font-size:12px;line-height:1.6}
+.zp26-side select,.zp26-side input{display:block;width:100%;height:37px;background:#101724;border:var(--zp-line);border-radius:8px;padding:0 10px;color:#eef4ff}
+.zp26-side select{font-weight:600;background:#27344d;color:#e8f1ff;height:40px}
+.zp26-side option{background:#1b2334;color:#f1f5ff}
+.zp26-side label{min-width:0;display:block}
+.zp26-side label span{display:block;font-size:12px;color:#b0c0d9;margin-bottom:5px;overflow-wrap:anywhere}
+.zp26-fields{display:grid;gap:10px;margin-top:13px}
+.zp26-line{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.zp26-total{justify-content:space-between;font-size:13px;color:#b3c4df}
+.zp26-total strong{color:#e5efff;font-size:18px;font-weight:600}
+.zp26 [data-zp=remove]{color:#ffaeb1}
+.zp26-check{margin-top:15px;padding:12px 11px;font-size:13px;background:#4bffc10b;border:1px solid #76e9cb22;border-radius:10px;color:#8de1cc}
+.zp26-check strong{font-weight:550;gap:7px}
+.zp26-check.zp26-invalid{border-color:#f890913a;background:#ff81900c;color:#ffb9b9}
+.zp26-errors{max-height:136px;overflow:auto;scrollbar-width:thin;margin-top:5px}
+.zp26-errors button{white-space:normal;text-align:left;justify-content:flex-start;display:block;width:100%;font-size:12px;color:#ffcaca;overflow-wrap:anywhere;padding:6px 0;border:none;border-radius:4px;background:none}
+.zp26-errors button+button{border-top:1px solid #ff818526}
+@container (max-width:1050px){
+ .zp26-grid{grid-template-columns:minmax(0,1fr) 286px;gap:12px}
+ .zp26-side,.zp26-mapcard{padding-inline:14px}
+ .zp26-top strong{font-size:16px}
+ .zp26-dims{display:none}
+ .zp26-actions{gap:5px}
+ .zp26-tools{gap:8px 12px}
+ .zp26-tools input[type=range]{width:68px}
+}
+@container (max-width:835px){
+ .zp26-grid{grid-template-columns:minmax(0,1fr)}
+ .zp26-dims{display:inline}
+ .zp26-side input,.zp26-side select{font-size:16px;height:42px}
+ .zp26 button{min-height:38px}
+}
+@container (max-width:570px){
+ .zp26-mapcard,.zp26-side{padding:0 12px 13px;border-radius:13px}
+ .zp26-top{min-height:54px;padding:12px 0}
+ .zp26-dims{margin-left:auto}
+ .zp26-actions{justify-content:space-between;margin-left:0;width:100%;gap:5px}
+ .zp26-actions button{font-size:12px;gap:5px;padding:0 8px}
+ .zp26-tools{gap:10px;justify-content:flex-start}
+ .zp26-tools label:last-child{margin-left:auto}
+ .zp26-zoom{margin-right:auto}
+ .zp26-zoom button{width:35px}
+ .zp26-zoom output{min-width:43px}
+ .zp26-guide{line-height:1.6;align-items:start}
+ .zp26-guide svg{margin-top:1px}
+ .zp26-scroll{max-height:52vh}
+ .zp26 [data-zp=undo],.zp26 [data-zp=redo]{width:28px}
+}
+@container (max-width:340px){
+ .zp26-actions button{padding:0 6px}
+ .zp26-actions [data-zp=block] svg{display:none}
+ .zp26-actions{gap:3px}
+ .zp26-actions [data-zp=undo],.zp26-actions [data-zp=redo]{width:24px}
+ .zp26-tools label:last-child{margin-left:0}
+}
+

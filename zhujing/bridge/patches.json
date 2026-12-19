@@ -1,0 +1,363 @@
+{
+  "server.py": {
+    "before": "afc593a0e6e03f0584bd9ffb08e2d7d88d3e5f9f31dd5e07125b43b1c943e4ed",
+    "after": "da6c563c0f8c997f37216a4ea03da08cfb235aeb3438886a6f56ec0cdbdc3ee5",
+    "edits": [
+      [
+        2,
+        2,
+        [
+          "import re, math\n"
+        ]
+      ],
+      [
+        177,
+        177,
+        [
+          "def import_zhujing(raw):\n",
+          "    \"\"\"Create a new local job from reviewed planning data; never reuse job IDs, photos or status.\"\"\"\n",
+          "    def number(obj,field,minimum,maximum,what):\n",
+          "        value=obj.get(field)\n",
+          "        require(type(value) in (int,float) and minimum<=value<=maximum and math.isfinite(value),\n",
+          "                f'{what}无效，请回到筑景核对后重新导出',422)\n",
+          "        return value\n",
+          "\n",
+          "    def label(value,title,limit,required=False):\n",
+          "        require(isinstance(value,str),f'{title}应为文字',422)\n",
+          "        value=' '.join(value.split())\n",
+          "        require(not required or value,f'缺少{title}',422)\n",
+          "        require(all(c.isprintable() for c in value) and len(value.encode('utf-16-le'))//2<=limit,\n",
+          "                f'{title}含异常字符或超过 {limit} 字',422)\n",
+          "        return value\n",
+          "\n",
+          "    try:\n",
+          "        packet=json.loads(raw.decode('utf-8-sig'))\n",
+          "    except (ValueError,RecursionError):\n",
+          "        raise RequestError(422,'无法读取，请选用筑景导出的 .zhudian.json 点位图文件')\n",
+          "    require(isinstance(packet,dict) and packet.get('format')=='zhujing.zhudian',\n",
+          "            '请选择筑景导出的 .zhudian.json 点位图文件',422)\n",
+          "    require(type(packet.get('version')) is int and packet['version']==1,'点位图版本不兼容，请更新筑点或重新导出',422)\n",
+          "    confirmed=label(packet.get('confirmedAt',''),'方案确认时间',50,True)\n",
+          "    try:\n",
+          "        datetime.fromisoformat(confirmed)\n",
+          "    except ValueError:raise RequestError(422,'确认时间无效，请从筑景复核并重新导出')\n",
+          "    desc=packet.get('project')\n",
+          "    require(isinstance(desc,dict),'缺少项目资料',422)\n",
+          "    name=label(desc.get('name',''),'项目名称',48,True)\n",
+          "    venue=label(desc.get('venue',''),'场地名称',64)\n",
+          "    date=label(desc.get('date',''),'活动日期',20)\n",
+          "    width=number(desc,'width',0.01,10000,'场地宽度')\n",
+          "    depth=number(desc,'depth',0.01,10000,'场地进深')\n",
+          "    rows=packet.get('points')\n",
+          "    require(isinstance(rows,list) and 1<=len(rows)<=300,'每份文件需包含 1 至 300 个点位',422)\n",
+          "    numbers=set()\n",
+          "    batch=[]\n",
+          "    key='p'+fresh()\n",
+          "    for index,item in enumerate(rows,1):\n",
+          "        require(isinstance(item,dict),f'第 {index} 个点位资料不完整',422)\n",
+          "        pid=item.get('id')\n",
+          "        require(isinstance(pid,str) and re.fullmatch('[0-9]{2,6}',pid) and int(pid)>0,\n",
+          "                f'第 {index} 个编号须为正整数，个位数请补零',422)\n",
+          "        require(int(pid) not in numbers,f'{pid} 号点位重复，请核对编号',422)\n",
+          "        numbers.add(int(pid))\n",
+          "        tag=f'{pid} 号'\n",
+          "        x=number(item,'x',0,width,tag+'横坐标')\n",
+          "        y=number(item,'y',0,depth,tag+'纵坐标')\n",
+          "        w=number(item,'w',0.001,width,tag+'宽度')\n",
+          "        d=number(item,'d',0.001,depth,tag+'进深')\n",
+          "        height=number(item,'h',0.001,10000,tag+'高度')\n",
+          "        require(x+w<=width+0.00001 and y+d<=depth+0.00001,tag+'点位超出场地，请回到筑景调整后重试',422)\n",
+          "        qty=item.get('qty')\n",
+          "        require(type(qty) is int and 1<=qty<=5000,tag+'物料数量无效',422)\n",
+          "        point_name=label(item.get('name',''),tag+'点位名称',64,True)\n",
+          "        area=label(item.get('area',''),tag+'所属区域',32) or '现场'\n",
+          "        unit=label(item.get('unit',''),tag+'计价单位',24,True)\n",
+          "        material=label(item.get('material',''),tag+'材质',160,True)\n",
+          "        note=label(item.get('note',''),tag+'说明',240)\n",
+          "        hint=label(item.get('hint',''),tag+'验收提示',400)\n",
+          "        instructions=[f'宽 × 深 × 高  {w:g} × {d:g} × {height:g} m  ·  {qty} {unit}',f'材质  {material}']\n",
+          "        if note:instructions.append('说明  '+note)\n",
+          "        if hint and hint!=note:instructions.append('验收  '+hint)\n",
+          "        # The planning drawing has no margin. The construction map uses a 1200x620\n",
+          "        # normalized coordinate space regardless of the actual image aspect ratio.\n",
+          "        center=coordinates({'x':1200*(x+w/2)/width,'y':620*(y+d/2)/depth})\n",
+          "        cfg=dict(id=pid,name=point_name,area=area,landmark='',kind='',color='',\n",
+          "                 hint='\\n'.join(instructions),**center)\n",
+          "        batch.append((key,pid,fresh(),encode(cfg)))\n",
+          "    plan=packet.get('plan')\n",
+          "    require(isinstance(plan,str) and plan.startswith(('data:image/png;base64,','data:image/jpeg;base64,')),\n",
+          "            '缺少内嵌底图，请从筑景重新导出',422)\n",
+          "    data=upload_data(plan,True)\n",
+          "    with Image.open(io.BytesIO(data)) as decoded:\n",
+          "        iw,ih=decoded.size\n",
+          "    require(min(iw,ih)>=32 and max(iw,ih)/min(iw,ih)<=15 and abs(iw*depth/(ih*width)-1)<.015,\n",
+          "            '底图比例与场地宽深不符，无法准确标注点位',422)\n",
+          "    tip=(f'活动日期  {date}。' if date else '')+f'场地宽 {width:g} m，进深 {depth:g} m。请按点位核对规格和数量，拍全设施及其固定位置。'\n",
+          "    meta=dict(name=name,location=venue,manager='',tip=tip,layout='image',width=iw,height=ih,\n",
+          "              mapKey=fresh(),importedAt=stamp(),confirmedAt=confirmed)\n",
+          "    # Only begin writing after the entire document has passed validation.\n",
+          "    with closing(connect()) as db,db:\n",
+          "        db.execute('BEGIN IMMEDIATE')\n",
+          "        db.execute('INSERT INTO projects(key,settings,plan,rev,nextid) VALUES(?,?,?,?,?)',\n",
+          "                   (key,encode(meta),data,fresh(),max(numbers)+1))\n",
+          "        db.executemany(\"INSERT INTO points(project,id,revision,info,config) VALUES(?,?,?,'{}',?)\",batch)\n",
+          "    return dict(ok=True,project=key,count=len(batch))\n",
+          "\n"
+        ]
+      ],
+      [
+        195,
+        195,
+        [
+          "            params.update({k:meta[k] for k in ('importedAt','confirmedAt') if k in meta})\n"
+        ]
+      ],
+      [
+        241,
+        242,
+        [
+          "        c.update(fields(payload,dict(name=64,area=32,landmark=28,hint=1000),('name','area')))\n"
+        ]
+      ],
+      [
+        390,
+        391,
+        [
+          "        if not post and path=='/health': return self.send({'app':'zhudian28','ready':True,'version':VERSION,'hosted':False,'zhujingImport':int(local)})\n"
+        ]
+      ],
+      [
+        395,
+        395,
+        [
+          "            if path=='/api/import-zhujing':limit=24\n"
+        ]
+      ],
+      [
+        411,
+        411,
+        [
+          "        if post and path=='/api/import-zhujing':\n",
+          "            require(local and role=='admin','仅本机负责人可导入筑景点位图',403)\n",
+          "            require(self.headers.get_content_type()=='application/json','请选择筑景导出的点位图文件',415)\n",
+          "            require(TASKS.acquire(timeout=8),'其他图片正在处理，请稍后再试',429)\n",
+          "            try:\n",
+          "                return self.send(import_zhujing(self.rfile.read(int(size))))\n",
+          "            finally:\n",
+          "                TASKS.release()\n"
+        ]
+      ],
+      [
+        428,
+        428,
+        [
+          "        require(path!='/api/import-zhujing','仅本机负责人可导入筑景点位图',403)\n"
+        ]
+      ]
+    ]
+  },
+  "public/app.js": {
+    "before": "fc5da5f0a0afffa31d3fef0a4ed4a07a84f93cdacfea959bb4ee8a6a911c71e7",
+    "after": "142132498eea8f1a92bd7091067997a875adcc8570966b07f9da8007dad091ad",
+    "edits": [
+      [
+        5,
+        5,
+        [
+          " upload:'M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6',\n"
+        ]
+      ],
+      [
+        55,
+        56,
+        [
+          "let hosted=false,version='3.2.0',sessionChannel,leavingSession=false,zhujingImport=false\n"
+        ]
+      ],
+      [
+        83,
+        83,
+        [
+          " zhujingImport=!hosted&&data.zhujingImport===1\n"
+        ]
+      ],
+      [
+        401,
+        401,
+        [
+          " case 'uploadPlanFile':return $('#zhujingFile')?.click()\n"
+        ]
+      ],
+      [
+        464,
+        464,
+        [
+          " const handoff=new URLSearchParams(location.search).get('zhujing')\n"
+        ]
+      ],
+      [
+        483,
+        483,
+        [
+          "  const requested=zhujingImport&&admin()&&/^p[a-f0-9]{16}$/.test(handoff||'')\n",
+          "  if(requested){\n",
+          "   page='projects'\n",
+          "   projectsList=(await api('projects')).projects\n",
+          "  }\n"
+        ]
+      ],
+      [
+        485,
+        485,
+        [
+          "  if(requested){\n",
+          "   const target=projectsList.find(p=>p.id===handoff&&p.importedAt)\n",
+          "   if(target)await showImportedProject(target.id,target.total)\n",
+          "   else toast('找不到这份筑景方案，请检查项目列表')\n",
+          "  }\n"
+        ]
+      ]
+    ]
+  },
+  "public/admin.js": {
+    "before": "3fd90f0ed90f3d8c78f4506e3143ee98a75b30baf4ac0adfe3670fc5ba0ffb33",
+    "after": "1206326c162fc2337278c2f6e3ab66edc9d162a688a361bd44b09f456524934f",
+    "edits": [
+      [
+        182,
+        182,
+        [
+          " if(page==='projects'&&$('#zhujingFile'))$('#zhujingFile').onchange=importProjectFile\n"
+        ]
+      ],
+      [
+        186,
+        187,
+        [
+          " const canImport=zhujingImport&&admin()\n",
+          " const upload=canImport?btn('uploadPlanFile','导入筑景点位图','upload','import-zhujing')+'<input type=\"file\" id=\"zhujingFile\" accept=\".json,application/json\" hidden>':''\n",
+          " return `<div class=\"hero\"><div><h1>项目管理</h1><p class=\"sub\">${canImport?'选择筑景导出的 .zhudian.json 文件，自动新建独立施工项目。':'每个项目单独保存场地图、点位、验收要求和打卡记录。'}</p></div>\n",
+          " <div class=\"project-tools\">${upload}${btn('createProject','新建项目','plus','primary')}</div></div>\n",
+          " <div id=\"importMessage\" role=\"status\" hidden></div>\n"
+        ]
+      ],
+      [
+        189,
+        190,
+        [
+          " return `<article class=\"card project-card\"><div class=\"pc-visual ${src?'':'blank-map'}\">${src?`<img src=\"${src}\" alt=\"\">`:icon('map',42)}<span class=\"pc-badge\">${p.id==='demo'?'演示项目':p.importedAt?'筑景导入 · '+h(p.importedAt.slice(5)):'现场项目'}</span></div>\n"
+        ]
+      ],
+      [
+        195,
+        195,
+        [
+          "}\n",
+          "async function showImportedProject(id,count){\n",
+          " await openProject(id,'plan')\n",
+          " if(project===id&&page==='plan')toast(`已导入 ${count} 个点位，请核对位置和验收要求`)\n",
+          "}\n",
+          "async function importProjectFile(e){\n",
+          " const file=e.target.files[0]\n",
+          " e.target.value=''\n",
+          " if(!file||busy||moving||!zhujingImport||!admin())return\n",
+          " const info=$('#importMessage'),trigger=$('[data-act=\"uploadPlanFile\"]')\n",
+          " info.hidden=false;info.textContent='正在核对点位图、编号和施工尺寸…'\n",
+          " info.className='';trigger.disabled=true;busy=true\n",
+          " try{\n",
+          "  if(!/\\.json$/i.test(file.name)||!file.size)throw Error('请选择筑景导出的 .zhudian.json 点位图文件。')\n",
+          "  if(file.size>24*1024*1024)throw Error('点位图文件超过 24 MB，请从筑景重新导出。')\n",
+          "  const result=await api('import-zhujing',{},file,{'Content-Type':'application/json'})\n",
+          "  await showImportedProject(result.project,result.count)\n",
+          " }catch(err){\n",
+          "  info.className='failure'\n",
+          "  info.textContent=err.message||'导入失败，请确认本机服务已启动。'\n",
+          " }finally{busy=false;trigger.disabled=false}\n"
+        ]
+      ],
+      [
+        211,
+        211,
+        [
+          " const planTip=meta.importedAt?`已从筑景导入场地图和验收提示。请核对点位，在「验收要求」中补充效果图。`:'点击场地图新增点位，拖动编号调整位置。'\n"
+        ]
+      ],
+      [
+        212,
+        213,
+        [
+          " <p class=\"sub\">${['填写项目资料，上传场地俯视图。',planTip,'逐项核对效果图和验收提示，确认后进入现场总览。'][k]}</p></div>\n"
+        ]
+      ]
+    ]
+  },
+  "public/admin.css": {
+    "before": "ceda2721a15eea136f25130e1cfd9701a2abac6bf3091e9526a28412f39345db",
+    "after": "4b95e7ce90b977800f57544af7dbc4e6e17b223d06de01fb6f3f1398b6005c3a",
+    "edits": [
+      [
+        7,
+        8,
+        [
+          ".project-tools{display:flex;gap:10px;align-items:center;flex:none}\n",
+          ".project-tools .import-zhujing{border-color:#97b8fe62;color:#d3e3ff;background:linear-gradient(115deg,#809feb25,#b6cdff0c)}\n",
+          ".project-tools .import-zhujing:hover{background:#8eaffd32}\n",
+          "#importMessage{padding:12px 16px;border:1px solid #96b9ff45;background:#799fff16;border-radius:11px;color:#cde1ff;margin:0 0 16px;overflow-wrap:anywhere}\n",
+          "#importMessage.failure{color:#ffd6ce;border-color:#ff9b7d44;background:#e7704e14}\n",
+          "@media(max-width:820px){\n",
+          " main.projects .hero{flex-direction:column;align-items:stretch;gap:12px}\n",
+          " main.projects .hero .sub{max-width:none}\n",
+          " .project-tools .btn{flex:auto}\n",
+          "}\n",
+          "@media(max-width:410px){\n",
+          " .project-tools{gap:6px}\n",
+          " .projects .project-tools .btn{gap:4px;padding-inline:7px;font-size:12px}\n",
+          " .projects .project-tools .btn svg{width:15px}\n",
+          "}\n",
+          "@media(max-width:339px){.projects .project-tools .btn svg{display:none}}\n"
+        ]
+      ]
+    ]
+  },
+  "public/pointform.js": {
+    "before": "7801d15d25e47b18d9546fa2c14aed39fcc6f2652313ea54fe9e03b2e9d8dd0b",
+    "after": "56a4a1ce023522700bf2eac7c274afcec54a03511e93635b472df11bd4b81185",
+    "edits": [
+      [
+        14,
+        15,
+        [
+          "  const fields = {name: ['点位名称', 64], area: ['所属区域', 32], landmark: ['位置地标', 28], hint: ['负责人验收提示', 1000]}\n"
+        ]
+      ],
+      [
+        53,
+        54,
+        [
+          "        <input name=\"name\" required maxlength=\"64\" placeholder=\"如 主入口门楼\"></label>\n"
+        ]
+      ],
+      [
+        55,
+        56,
+        [
+          "        <input name=\"area\" list=\"${uid}-areas\" required maxlength=\"32\" placeholder=\"输入或选择\"></label>\n"
+        ]
+      ],
+      [
+        61,
+        62,
+        [
+          "      <textarea name=\"hint\" maxlength=\"1000\" rows=\"3\" placeholder=\"如 拍全门楼正面，检查主色、活动名称和两侧标识是否与效果图一致。\"></textarea>\n"
+        ]
+      ],
+      [
+        76,
+        77,
+        [
+          "    const countHint = () => { get('.pf-count').textContent = text('hint').value.length + ' / 1000' }\n"
+        ]
+      ]
+    ]
+  }
+}
